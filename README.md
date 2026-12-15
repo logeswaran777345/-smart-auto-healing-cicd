@@ -70,3 +70,14 @@ Replace `YOUR-USERNAME` with your GitHub username.
 - This starter does not create AWS resources and does not require paid cloud services.
 - GitHub Actions uses GitHub-hosted runners; free usage depends on your account/repository limits.
 - This is a learning/demo implementation, not production-grade high availability. The monitor must stay running on the host machine.
+## 🏗️ Project Architecture
+
+![Smart Auto-Healing CI/CD Architecture](<Smart Auto-Healing CI_CD Pipeline (1).png>)
+
+## 🚀 Key Features
+
+- Automated CI/CD Pipeline
+- Docker Container Deployment
+- Health Monitoring
+- Automatic Container Recovery
+- Application Health Check API
