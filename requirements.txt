@@ -1,1 +1,8 @@
-# No third-party Python packages required.
+
+fastapi
+uvicorn
+requests
+apscheduler<4
+pwdlib[argon2]
+PyJWT
+python-dotenv
