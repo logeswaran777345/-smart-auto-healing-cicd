@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 import requests
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 
@@ -337,15 +338,12 @@ class ClientAdminCreate(BaseModel):
 
 
 # HOME
-@app.get("/")
+@app.get("/", response_class=HTMLResponse)
 def home():
-    return {
-        "product": "Sentinel Ops",
-        "status": "running",
-        "monitoring_interval_seconds": 10,
-        "version": "3.0.0"
-    }
-
+    dashboard_path = Path(__file__).parent / "dashboard.html"
+    return HTMLResponse(
+        content=dashboard_path.read_text(encoding="utf-8")
+    )
 
 # HEALTH
 @app.get("/health")

@@ -1,0 +1,558 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Ops | Command Center</title>
+<style>
+:root{
+ --bg:#070b16;--panel:rgba(17,26,47,.78);
+ --line:rgba(125,160,220,.15);--text:#edf4ff;
+ --muted:#91a2bf;--blue:#58a6ff;--purple:#9368ff;
+ --green:#35e0a1;--red:#ff5d7c;--amber:#ffca72;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;background:var(--bg);color:var(--text);
+ font-family:Inter,Segoe UI,Arial,sans-serif;overflow-x:hidden;
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-2;
+ background:
+ radial-gradient(ellipse at 15% 15%,#172e59 0%,transparent 42%),
+ radial-gradient(ellipse at 85% 80%,#29184e 0%,transparent 43%),
+ #070b16;
+}
+body:after{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ background-image:linear-gradient(rgba(120,160,230,.025) 1px,transparent 1px),
+ linear-gradient(90deg,rgba(120,160,230,.025) 1px,transparent 1px);
+ background-size:42px 42px;
+ mask-image:linear-gradient(to bottom,black,transparent 90%);
+}
+button,input{font:inherit}
+button{cursor:pointer}
+#particles{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.particle{
+ position:absolute;width:3px;height:3px;border-radius:50%;
+ background:#6aaaff;opacity:.5;
+ animation:float 12s infinite ease-in-out;
+}
+@keyframes float{
+ 0%,100%{transform:translateY(0) translateX(0);opacity:.15}
+ 50%{transform:translateY(-100px) translateX(35px);opacity:.8}
+}
+@keyframes glow{
+ 0%,100%{box-shadow:0 0 8px #398dff33}
+ 50%{box-shadow:0 0 25px #398dff66}
+}
+@keyframes pulse{
+ 0%,100%{box-shadow:0 0 0 0 #35e0a155}
+ 50%{box-shadow:0 0 0 8px #35e0a100}
+}
+@keyframes appear{
+ from{opacity:0;transform:translateY(18px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes shimmer{
+ 0%{background-position:0%}
+ 100%{background-position:200%}
+}
+@keyframes rotate{
+ to{transform:rotate(360deg)}
+}
+#login{
+ min-height:100vh;display:grid;place-items:center;padding:20px;
+ background:radial-gradient(ellipse at center,#192c50aa,transparent 65%);
+}
+.login-card{
+ width:min(420px,100%);padding:38px;
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:22px;backdrop-filter:blur(22px);
+ box-shadow:0 25px 100px #0008;animation:appear .8s ease;
+}
+.logo{display:flex;align-items:center;gap:12px;font-weight:850;font-size:21px;letter-spacing:1px}
+.logo-icon{
+ width:43px;height:43px;border-radius:14px;
+ display:grid;place-items:center;font-size:25px;
+ background:linear-gradient(135deg,#4c9cff,#895bff);
+ box-shadow:0 0 25px #568dff77;
+}
+.sub{color:var(--muted);font-size:13px;margin:12px 0 28px}
+label{display:block;color:var(--muted);font-size:12px;margin:17px 0 8px}
+input{
+ width:100%;padding:13px 14px;border:1px solid var(--line);
+ border-radius:10px;background:#0a1426;color:white;outline:none;
+ transition:.25s;
+}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #438fff22}
+.primary{
+ border:0;background:linear-gradient(110deg,#438fff,#805bff);
+ background-size:200% auto;color:white;padding:12px 18px;
+ border-radius:9px;font-weight:750;transition:.3s;
+ box-shadow:0 5px 22px #558bff33;
+}
+.primary:hover{background-position:right;transform:translateY(-2px);box-shadow:0 8px 30px #558bff66}
+.login-card .primary{width:100%;margin-top:23px}
+#error{color:var(--red);font-size:13px;margin-top:12px}
+#app{display:none;min-height:100vh}
+.sidebar{
+ position:fixed;inset:0 auto 0 0;width:245px;
+ background:rgba(8,15,29,.9);backdrop-filter:blur(20px);
+ border-right:1px solid var(--line);padding:25px 17px;
+ display:flex;flex-direction:column;z-index:3;
+}
+.sidebar .logo{padding:0 8px 38px}
+.nav-title{font-size:10px;letter-spacing:1.7px;color:#637895;padding:10px}
+.nav{
+ padding:13px;border-radius:10px;color:var(--muted);
+ font-size:13px;margin:4px 0;cursor:pointer;
+ transition:.25s;position:relative;
+}
+.nav:hover{background:#192a45;color:white;transform:translateX(4px)}
+.nav.active{
+ background:linear-gradient(100deg,#24518b66,#573b9866);
+ color:white;border:1px solid #609cff33;
+ box-shadow:inset 3px 0 #66a6ff;
+}
+.nav span{margin-right:11px}
+.side-bottom{margin-top:auto;border-top:1px solid var(--line);padding:18px 8px 0}
+.user-name{font-size:13px;font-weight:750}
+.user-role{font-size:10px;color:var(--muted);margin-top:5px;letter-spacing:1px}
+.logout{
+ background:transparent;color:var(--muted);border:1px solid var(--line);
+ padding:9px 12px;border-radius:8px;margin-top:15px;width:100%;transition:.2s
+}
+.logout:hover{border-color:var(--red);color:var(--red)}
+main{margin-left:245px;padding:31px 34px;max-width:1650px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:30px}
+.eyebrow{font-size:10px;color:var(--blue);letter-spacing:2px;font-weight:850}
+h1{font-size:27px;margin:8px 0}
+.muted{color:var(--muted);font-size:13px}
+.live{color:var(--green);font-size:11px;display:flex;align-items:center;gap:9px;letter-spacing:1px;font-weight:800}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.8s infinite}
+#refreshTime{font-size:10px;color:var(--muted);margin-top:9px;text-align:right}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:20px}
+.card,.section{
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:15px;padding:20px;backdrop-filter:blur(18px);
+ box-shadow:0 12px 35px #0002;transition:transform .3s,border-color .3s;
+ animation:appear .6s ease both;
+}
+.card:hover,.section:hover{transform:translateY(-4px);border-color:#609cff55}
+.card:nth-child(2){animation-delay:.08s}
+.card:nth-child(3){animation-delay:.16s}
+.card:nth-child(4){animation-delay:.24s}
+.card-label{font-size:10px;color:var(--muted);letter-spacing:1.3px;font-weight:750}
+.metric{font-size:32px;font-weight:850;margin:13px 0 5px;letter-spacing:-1px}
+.metric-note{font-size:11px;color:var(--muted)}
+.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}
+.blue{color:var(--blue)}
+.content-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:17px;margin-bottom:18px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+h2{font-size:14px;margin:0;letter-spacing:.2px}
+.small-btn{
+ border:1px solid var(--line);background:#172641;color:#dce8ff;
+ border-radius:8px;padding:8px 12px;font-size:11px;transition:.2s
+}
+.small-btn:hover{background:#28436b;border-color:#619bff}
+.site{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);animation:appear .4s ease}
+.site:last-child{border:0}
+.site-icon{
+ width:37px;height:37px;border-radius:11px;background:#1c2c48;
+ display:grid;place-items:center;color:var(--blue);font-size:17px;
+}
+.site-info{flex:1;min-width:0}
+.site-name{font-size:13px;font-weight:750}
+.site-url{font-size:10px;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
+.status{
+ font-size:10px;font-weight:850;padding:6px 10px;border-radius:30px;
+ background:#14372f;color:var(--green);letter-spacing:.6px;
+}
+.status:not(.down):not(.unknown){animation:glow 2.5s infinite}
+.status.down{background:#421e2a;color:var(--red)}
+.status.unknown{background:#3b3020;color:var(--amber)}
+.incident{padding:13px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;font-size:12px;animation:appear .4s ease}
+.incident:last-child{border:0}
+.incident p{margin:5px 0;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12px;min-width:520px}
+th{text-align:left;color:var(--muted);font-weight:650;padding:13px;border-bottom:1px solid var(--line);font-size:10px;letter-spacing:1px}
+td{padding:14px 13px;border-bottom:1px solid var(--line)}
+tr:hover td{background:#ffffff05}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid label{margin-top:8px}
+.form-grid .full{grid-column:1/-1}
+#notice{font-size:12px;color:var(--amber);margin:10px 0}
+.page{animation:appear .45s ease}
+.empty{padding:25px 5px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:1000px){
+ .cards{grid-template-columns:repeat(2,1fr)}
+ .content-grid{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ .sidebar{position:static;width:100%;height:auto;padding:14px}
+ .sidebar .logo{padding:0 5px 12px}
+ .nav-title,.side-bottom{display:none}
+ .nav{display:inline-block;padding:9px}
+ .sidebar nav{white-space:nowrap;overflow-x:auto}
+ main{margin:0;padding:20px 14px}
+ .top{align-items:flex-start;flex-direction:column}
+ .cards{gap:9px}
+ .card{padding:14px}
+ .metric{font-size:25px}
+ .form-grid{grid-template-columns:1fr}
+ .form-grid .full{grid-column:auto}
+ #refreshTime{text-align:left}
+}
+</style>
+</head>
+<body>
+<div id="particles"></div>
+
+<section id="login">
+ <div class="login-card">
+  <div class="logo"><div class="logo-icon">⬡</div>SENTINEL OPS</div>
+  <p class="sub">Infrastructure intelligence · Secure access</p>
+  <form id="loginForm">
+   <label>Email address</label>
+   <input id="email" type="email" placeholder="Enter your email" required>
+   <label>Password</label>
+   <input id="password" type="password" placeholder="Enter your password" required>
+   <button class="primary" type="submit">Access Command Center →</button>
+   <div id="error"></div>
+  </form>
+ </div>
+</section>
+
+<div id="app">
+ <aside class="sidebar">
+  <div class="logo"><div class="logo-icon">⬡</div>SENTINEL OPS</div>
+  <div class="nav-title">WORKSPACE</div>
+  <nav>
+   <div class="nav active" data-page="overview"><span>◫</span>Overview</div>
+   <div class="nav" data-page="websites"><span>◎</span>Websites</div>
+   <div class="nav" data-page="incidents"><span>⚠</span>Incidents</div>
+   <div class="nav" data-page="clients" id="clientsNav"><span>▦</span>Clients</div>
+  </nav>
+  <div class="side-bottom">
+   <div class="user-name" id="userName">User</div>
+   <div class="user-role" id="userRole">ACCOUNT</div>
+   <button class="logout" id="logout">Sign out ↗</button>
+  </div>
+ </aside>
+
+ <main>
+  <div class="top">
+   <div>
+    <div class="eyebrow">SENTINEL OPS / COMMAND CENTER</div>
+    <h1 id="pageTitle">Infrastructure Overview</h1>
+    <div class="muted" id="welcome">Your monitoring operations at a glance.</div>
+   </div>
+   <div>
+    <div class="live"><span class="dot"></span> MONITORING ACTIVE</div>
+    <div id="refreshTime">Waiting for data…</div>
+   </div>
+  </div>
+
+  <div id="notice"></div>
+
+  <section id="overviewPage" class="page">
+   <div class="cards">
+    <div class="card"><div class="card-label">TOTAL WEBSITES</div><div class="metric" id="totalSites">—</div><div class="metric-note">Registered endpoints</div></div>
+    <div class="card"><div class="card-label">OPERATIONAL</div><div class="metric green" id="upSites">—</div><div class="metric-note">Currently reporting UP</div></div>
+    <div class="card"><div class="card-label">SERVICE ISSUES</div><div class="metric red" id="downSites">—</div><div class="metric-note">Latest status DOWN</div></div>
+    <div class="card"><div class="card-label">INCIDENT RECORDS</div><div class="metric blue" id="incidentCount">—</div><div class="metric-note">Recorded monitoring events</div></div>
+   </div>
+   <div class="content-grid">
+    <div class="section">
+     <div class="section-head"><h2>◈ Monitored infrastructure</h2><button class="small-btn" onclick="loadData()">↻ Refresh</button></div>
+     <div id="siteList" class="muted">Loading websites…</div>
+    </div>
+    <div class="section">
+     <div class="section-head"><h2>◉ Recent incidents</h2><button class="small-btn" onclick="showPage('incidents')">View all</button></div>
+     <div id="recentIncidents" class="muted">Loading events…</div>
+    </div>
+   </div>
+  </section>
+
+  <section id="websitesPage" class="page" style="display:none">
+   <div class="section">
+    <div class="section-head"><h2>Website inventory</h2><button class="small-btn" onclick="loadData()">↻ Refresh</button></div>
+    <div class="table-wrap"><table><thead><tr><th>WEBSITE</th><th>URL</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody id="siteTable"></tbody></table></div>
+   </div>
+   <div class="section" style="margin-top:17px">
+    <div class="section-head"><h2>Register a website</h2></div>
+    <form id="siteForm" class="form-grid">
+     <div><label>Website name</label><input id="siteName" required minlength="2" placeholder="Production Website"></div>
+     <div><label>Website URL</label><input id="siteUrl" type="url" required placeholder="https://example.com"></div>
+     <div id="clientField" class="full"><label>Client ID</label><input id="siteClient" type="number" min="1" placeholder="Client ID"></div>
+     <div class="full"><button class="primary">+ Register Website</button></div>
+    </form>
+   </div>
+  </section>
+
+  <section id="incidentsPage" class="page" style="display:none">
+   <div class="section">
+    <div class="section-head"><h2>Incident history</h2><button class="small-btn" onclick="loadIncidents()">↻ Refresh</button></div>
+    <div class="table-wrap"><table><thead><tr><th>EVENT</th><th>WEBSITE ID</th><th>STATUS</th><th>MESSAGE</th><th>TIME</th></tr></thead><tbody id="incidentTable"></tbody></table></div>
+   </div>
+  </section>
+
+  <section id="clientsPage" class="page" style="display:none">
+   <div class="section">
+    <div class="section-head"><h2>Client portfolio</h2><button class="small-btn" onclick="loadClients()">↻ Refresh</button></div>
+    <div class="table-wrap"><table><thead><tr><th>CLIENT</th><th>EMAIL</th><th>ID</th><th>CREATED</th></tr></thead><tbody id="clientTable"></tbody></table></div>
+   </div>
+   <div class="section" style="margin-top:17px">
+    <h2>Create client</h2>
+    <form id="clientForm" class="form-grid">
+     <div><label>Company name</label><input id="companyName" required minlength="2"></div>
+     <div><label>Contact email</label><input id="companyEmail" type="email" required></div>
+     <div class="full"><button class="primary">+ Create Client</button></div>
+    </form>
+    <p class="muted">Client administrator accounts can be created using the secure API.</p>
+   </div>
+  </section>
+ </main>
+</div>
+
+<script>
+// Decorative floating particles
+for(let i=0;i<35;i++){
+ const p=document.createElement("span");
+ p.className="particle";
+ p.style.left=Math.random()*100+"%";
+ p.style.top=Math.random()*100+"%";
+ p.style.animationDelay=(-Math.random()*12)+"s";
+ p.style.animationDuration=(9+Math.random()*12)+"s";
+ document.getElementById("particles").appendChild(p);
+}
+
+let token=localStorage.getItem("sentinel_token")||"";
+let currentUser=null;
+let sites=[];
+const $=id=>document.getElementById(id);
+const safe=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(path,options={}){
+ const headers={"Content-Type":"application/json",...(options.headers||{})};
+ if(token)headers.Authorization="Bearer "+token;
+ const response=await fetch(path,{...options,headers});
+ let data={};try{data=await response.json()}catch{}
+ if(!response.ok)throw Error(data.detail||data.message||"Request failed ("+response.status+")");
+ return data;
+}
+
+function showError(message){$("notice").textContent=message||""}
+
+function animateNumber(element,value){
+ const target=Number(value)||0;
+ const start=Number(element.dataset.value)||0;
+ element.dataset.value=target;
+ const duration=650;
+ const begin=performance.now();
+ function frame(now){
+  const progress=Math.min((now-begin)/duration,1);
+  const eased=1-Math.pow(1-progress,3);
+  element.textContent=Math.round(start+(target-start)*eased);
+  if(progress<1)requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ $("error").textContent="Authenticating…";
+ try{
+  const result=await api("/api/auth/login",{
+   method:"POST",
+   body:JSON.stringify({email:$("email").value,password:$("password").value})
+  });
+  token=result.access_token;
+  localStorage.setItem("sentinel_token",token);
+  await startApp();
+ }catch(err){$("error").textContent=err.message}
+});
+
+async function startApp(){
+ try{
+  const result=await api("/api/auth/me");
+  currentUser=result.user;
+  $("login").style.display="none";
+  $("app").style.display="block";
+  $("userName").textContent=currentUser.name||currentUser.email;
+  $("userRole").textContent=(currentUser.role||"user").replace("_"," ").toUpperCase();
+  $("clientsNav").style.display=currentUser.role==="super_admin"?"block":"none";
+  $("clientField").style.display=currentUser.role==="super_admin"?"block":"none";
+  await loadData();
+  showPage("overview");
+ }catch(err){
+  token="";
+  localStorage.removeItem("sentinel_token");
+  $("app").style.display="none";
+  $("login").style.display="grid";
+  $("error").textContent=err.message;
+ }
+}
+
+function statusClass(s){
+ s=String(s||"unknown").toUpperCase();
+ return s==="UP"?"":s==="DOWN"?"down":"unknown";
+}
+function statusBadge(s){
+ return `<span class="status ${statusClass(s)}">${safe(String(s||"UNKNOWN").toUpperCase())}</span>`;
+}
+
+function renderSites(){
+ $("siteList").innerHTML=sites.length?
+ sites.map(s=>`
+  <div class="site">
+   <div class="site-icon">◎</div>
+   <div class="site-info">
+    <div class="site-name">${safe(s.name)}</div>
+    <div class="site-url">${safe(s.url)}</div>
+   </div>
+   ${statusBadge(s.status)}
+  </div>`).join("")
+ :'<div class="empty">No websites registered yet.</div>';
+
+ $("siteTable").innerHTML=sites.map(s=>`
+  <tr>
+   <td>${safe(s.name)}</td>
+   <td>${safe(s.url)}</td>
+   <td>${statusBadge(s.status)}</td>
+   <td><button class="small-btn" onclick="checkSite(${Number(s.site_id||s.id)})">Check now</button></td>
+  </tr>`).join("");
+}
+
+async function loadData(){
+ try{
+  const data=await api("/api/status");
+  sites=data.sites||[];
+  const up=sites.filter(s=>String(s.status||"").toUpperCase()==="UP").length;
+  const down=sites.filter(s=>String(s.status||"").toUpperCase()==="DOWN").length;
+
+  animateNumber($("totalSites"),data.total_sites??sites.length);
+  animateNumber($("upSites"),up);
+  animateNumber($("downSites"),down);
+
+  renderSites();
+
+  const incidents=await api("/api/incidents");
+  animateNumber($("incidentCount"),incidents.total??(incidents.incidents||[]).length);
+
+  $("recentIncidents").innerHTML=(incidents.incidents||[]).slice(0,6).map(i=>`
+   <div class="incident">
+    <span>${String(i.status||"").toUpperCase()==="DOWN"?"🔴":"🟢"}</span>
+    <div>
+     <b>${safe(i.status)}</b>
+     <p>${safe(i.message)}</p>
+     <p>${safe(i.created_at)}</p>
+    </div>
+   </div>`).join("")||'<div class="empty">No incident records.</div>';
+
+  $("refreshTime").textContent="Last refreshed: "+new Date().toLocaleTimeString();
+  showError("");
+ }catch(err){showError("Dashboard data: "+err.message)}
+}
+
+async function loadIncidents(){
+ const data=await api("/api/incidents");
+ $("incidentTable").innerHTML=(data.incidents||[]).map(i=>`
+  <tr>
+   <td>#${safe(i.id)}</td>
+   <td>${safe(i.site_id)}</td>
+   <td>${statusBadge(i.status)}</td>
+   <td>${safe(i.message)}</td>
+   <td>${safe(i.created_at)}</td>
+  </tr>`).join("");
+}
+
+async function checkSite(id){
+ try{
+  await api("/api/monitor/"+id,{method:"POST"});
+  showError("Website check completed.");
+  await loadData();
+ }catch(err){showError(err.message)}
+}
+
+$("siteForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ try{
+  const body={
+   name:$("siteName").value.trim(),
+   url:$("siteUrl").value.trim(),
+   client_id:currentUser.role==="super_admin"?Number($("siteClient").value):currentUser.client_id
+  };
+  if(!body.client_id)throw Error("Enter a valid Client ID.");
+  await api("/api/sites",{method:"POST",body:JSON.stringify(body)});
+  e.target.reset();
+  showError("Website registered successfully.");
+  await loadData();
+ }catch(err){showError(err.message)}
+});
+
+async function loadClients(){
+ const data=await api("/api/clients");
+ $("clientTable").innerHTML=(data.clients||[]).map(c=>`
+  <tr>
+   <td>${safe(c.company_name)}</td>
+   <td>${safe(c.email)}</td>
+   <td>${safe(c.id)}</td>
+   <td>${safe(c.created_at)}</td>
+  </tr>`).join("");
+}
+
+$("clientForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ try{
+  await api("/api/clients",{
+   method:"POST",
+   body:JSON.stringify({
+    company_name:$("companyName").value.trim(),
+    email:$("companyEmail").value.trim()
+   })
+  });
+  e.target.reset();
+  showError("Client created successfully.");
+  await loadClients();
+ }catch(err){showError(err.message)}
+});
+
+function showPage(page){
+ ["overview","websites","incidents","clients"].forEach(p=>{
+  $(p+"Page").style.display=p===page?"block":"none";
+ });
+ document.querySelectorAll(".nav").forEach(n=>{
+  n.classList.toggle("active",n.dataset.page===page);
+ });
+ $("pageTitle").textContent={
+  overview:"Infrastructure Overview",
+  websites:"Website Management",
+  incidents:"Incident History",
+  clients:"Client Portfolio"
+ }[page];
+ if(page==="incidents")loadIncidents().catch(e=>showError(e.message));
+ if(page==="clients")loadClients().catch(e=>showError(e.message));
+}
+
+document.querySelectorAll(".nav").forEach(n=>{
+ n.addEventListener("click",()=>showPage(n.dataset.page));
+});
+
+$("logout").addEventListener("click",()=>{
+ token="";
+ currentUser=null;
+ localStorage.removeItem("sentinel_token");
+ location.reload();
+});
+
+if(token)startApp();
+setInterval(()=>{
+ if(token&&currentUser)loadData();
+},30000);
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api.py .
 COPY security.py .
+COPY dashboard.html .
 
 EXPOSE 10000
 
