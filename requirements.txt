@@ -6,3 +6,4 @@ apscheduler<4
 pwdlib[argon2]
 PyJWT
 python-dotenv
+psycopg[binary]

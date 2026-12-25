@@ -1,8 +1,9 @@
-import os
+﻿import os
 import smtplib
 from email.message import EmailMessage
 from dotenv import load_dotenv
-import sqlite3
+import psycopg
+from psycopg.rows import dict_row
 import time
 import threading
 from pathlib import Path
@@ -23,12 +24,57 @@ from security import (
     decode_access_token
 )
 
-load_dotenv()
+load_dotenv(Path(__file__).parent / ".env")
 # DATABASE
-DB_PATH = Path(__file__).parent / "sentinel_ops.db"
+DATABASE_URL = os.getenv("DATABASE_URL")
+NEON_HOSTADDR = os.getenv("NEON_HOSTADDR")
+
 scheduler = BackgroundScheduler()
 monitor_lock = threading.Lock()
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class DatabaseConnection:
+    def __init__(self, connection):
+        self.connection = connection
+
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return self.connection.__exit__(exc_type, exc_value, traceback)
+
+    def execute(self, query, params=()):
+        return self.connection.execute(
+            query.replace("?", "%s"),
+            params
+        )
+
+
+def get_connection():
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
+
+    options = {
+        "row_factory": dict_row,
+        "connect_timeout": 15,
+    }
+
+    if NEON_HOSTADDR:
+        options["hostaddr"] = NEON_HOSTADDR
+
+    return DatabaseConnection(
+        psycopg.connect(DATABASE_URL, **options)
+    )
+
+
+def init_db():
+    with get_connection() as db:
+        for table in ("clients", "users", "monitored_sites", "incidents"):
+            db.execute(f"SELECT 1 FROM {table} LIMIT 0")
+
+
 def send_site_alert(site, status, message):
     smtp_email = os.getenv("SMTP_EMAIL")
     smtp_password = os.getenv("SMTP_PASSWORD")
@@ -85,55 +131,6 @@ This is an automatic notification from Sentinel Ops.
         print(f"Email alert failed: {error}")
         return False
 
-def get_connection():
-    db = sqlite3.connect(DB_PATH, timeout=15)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys = ON")
-    return db
-
-
-def init_db():
-    with get_connection() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS clients (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            company_name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            client_id INTEGER,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(
-                role IN ('super_admin', 'client_admin')
-            ),
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(client_id) REFERENCES clients(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS monitored_sites (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            client_id INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            url TEXT NOT NULL,
-            is_active INTEGER DEFAULT 1,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(client_id) REFERENCES clients(id)
-        );
-
-        CREATE TABLE IF NOT EXISTS incidents (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            site_id INTEGER NOT NULL,
-            status TEXT NOT NULL,
-            message TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(site_id) REFERENCES monitored_sites(id)
-        );
-        """)
 
 
 # AUTHENTICATION
@@ -422,19 +419,19 @@ def create_client(
             cursor = db.execute(
                 """
                 INSERT INTO clients (company_name, email)
-                VALUES (?, ?)
+                VALUES (?, ?) RETURNING id
                 """,
                 (name, email)
             )
 
             return {
                 "message": "Client registered successfully",
-                "client_id": cursor.lastrowid,
+                "client_id": cursor.fetchone()["id"],
                 "company_name": name,
                 "email": email
             }
 
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         raise HTTPException(409, "Email already registered")
 
 
@@ -487,19 +484,19 @@ def create_client_admin(
                 """
                 INSERT INTO users
                 (client_id, name, email, password_hash, role)
-                VALUES (?, ?, ?, ?, 'client_admin')
+                VALUES (?, ?, ?, ?, 'client_admin') RETURNING id
                 """,
                 (client_id, name, email, password_hash)
             )
 
             return {
                 "message": "Client Admin created successfully",
-                "user_id": cursor.lastrowid,
+                "user_id": cursor.fetchone()["id"],
                 "client_id": client_id,
                 "role": "client_admin"
             }
 
-        except sqlite3.IntegrityError:
+        except psycopg.IntegrityError:
             raise HTTPException(409, "User email already registered")
 
 
@@ -539,14 +536,14 @@ def create_site(
         cursor = db.execute(
             """
             INSERT INTO monitored_sites (client_id, name, url)
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?) RETURNING id
             """,
             (site.client_id, name, url)
         )
 
         return {
             "message": "Website registered successfully",
-            "site_id": cursor.lastrowid,
+            "site_id": cursor.fetchone()["id"],
             "client_id": site.client_id,
             "name": name,
             "url": url
@@ -693,3 +690,4 @@ def monitoring_status(user=Depends(get_current_user)):
             "total_sites": len(rows),
             "sites": [dict(row) for row in rows]
         }
+
