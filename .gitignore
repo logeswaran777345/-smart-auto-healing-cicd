@@ -2,10 +2,12 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
-.env
 .env.*
 !.env.example
-__pycache__/
-*.py[cod]
-.venv/
 *.db
+*_backup.py
+*_before_*.py
+*_pre_*.py
+api_diff_review.txt
+
+*.before_*
