@@ -1,0 +1,182 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Ops | System Status</title>
+<style>
+:root {
+  --bg:#070b16; --panel:#111a2f; --line:#253550;
+  --text:#edf4ff; --muted:#91a2bf;
+  --green:#35e0a1; --red:#ff5d7c; --blue:#58a6ff;
+}
+*{box-sizing:border-box}
+body {
+  margin:0; min-height:100vh; padding:30px 5%;
+  background:radial-gradient(ellipse at 15% 10%,#172e59,transparent 42%),
+             radial-gradient(ellipse at 85% 80%,#29184e,transparent 43%),var(--bg);
+  color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;
+}
+header,.row,.service {display:flex;align-items:center;justify-content:space-between;gap:15px}
+header {max-width:1150px;margin:auto auto 35px}
+.brand {font-size:21px;font-weight:800;letter-spacing:2px}
+.brand span {color:var(--green)}
+a {color:var(--blue);text-decoration:none}
+.container {max-width:1150px;margin:auto}
+.panel {
+  background:rgba(17,26,47,.82);border:1px solid var(--line);
+  border-radius:18px;padding:25px;margin-bottom:20px;
+  box-shadow:0 15px 50px #0003;backdrop-filter:blur(12px);
+}
+.hero {text-align:center;padding:45px 20px}
+.pulse {
+  width:18px;height:18px;background:var(--green);border-radius:50%;
+  display:inline-block;margin-right:10px;
+  box-shadow:0 0 10px var(--green),0 0 28px var(--green);
+  animation:pulse 1.6s infinite;
+}
+@keyframes pulse {
+  0%,100%{transform:scale(1);box-shadow:0 0 8px var(--green)}
+  50%{transform:scale(1.35);box-shadow:0 0 28px var(--green)}
+}
+h1 {font-size:clamp(25px,5vw,42px);margin:15px 0}
+h2 {font-size:19px;margin:0 0 20px}
+.muted {color:var(--muted)}
+.hero p {color:var(--muted)}
+.stats {display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.stat {background:#0b1426;border:1px solid var(--line);padding:22px;border-radius:14px}
+.stat small {color:var(--muted)}
+.number {font-size:34px;font-weight:800;margin-top:10px}
+.green {color:var(--green)} .red {color:var(--red)}
+.services {display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.service {background:#0b1426;border:1px solid var(--line);padding:17px;border-radius:12px}
+.status {font-size:12px;font-weight:700;color:var(--green)}
+.status.down {color:var(--red)}
+.dot {width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:7px}
+.dot.down {background:var(--red)}
+#notice {color:var(--muted);margin-top:15px}
+footer {text-align:center;color:var(--muted);font-size:12px;padding:25px}
+button {background:#172b49;color:white;border:1px solid var(--line);padding:10px 16px;border-radius:9px;cursor:pointer}
+@media(max-width:650px) {
+ body{padding:20px 14px}.stats{grid-template-columns:1fr}
+ .services{grid-template-columns:1fr}header{align-items:flex-start}
+ .brand{font-size:17px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span>◈</span> SENTINEL OPS</div>
+  <div><span class="pulse"></span><span class="green">LIVE STATUS</span></div>
+</header>
+<main class="container">
+  <section class="panel hero">
+    <div class="pulse"></div>
+    <h1 id="headline">CHECKING SYSTEM STATUS</h1>
+    <p id="subtitle">Connecting to Sentinel Ops monitoring service...</p>
+    <div class="muted" id="updated">Waiting for first update</div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><small>MONITORED WEBSITES</small><div class="number" id="total">--</div></div>
+    <div class="stat"><small>WEBSITES UP</small><div class="number green" id="up">--</div></div>
+    <div class="stat"><small>WEBSITES DOWN</small><div class="number red" id="down">--</div></div>
+  </section>
+
+  <section class="panel" style="margin-top:20px">
+    <div class="row"><h2>MONITORED WEBSITES</h2><span class="muted" id="interval">Auto refresh: 10s</span></div>
+    <div class="services" id="services">
+      <div class="muted">Loading website information...</div>
+    </div>
+    <div id="notice"></div>
+  </section>
+  <section class="panel">
+    <div class="row"><h2>MONITORING INFORMATION</h2><span class="green">● ACTIVE</span></div>
+    <p class="muted">Sentinel Ops continuously checks registered websites and records their latest monitoring status.</p>
+    <p class="muted">Last successful refresh: <strong id="lastRefresh">--</strong></p>
+    <button onclick="loadStatus()">Refresh now</button>
+  </section>
+</main>
+<footer>Sentinel Ops · Website Monitoring & Incident Management</footer>
+
+<script>
+const token=localStorage.getItem("sentinel_token")||"";
+const $=id=>document.getElementById(id);
+
+function escapeHTML(value) {
+  return String(value??"").replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+async function loadStatus() {
+  if(!token) {
+    $("headline").textContent="LOGIN REQUIRED";
+    $("subtitle").textContent="Please log in to the Sentinel Ops dashboard first.";
+    $("services").innerHTML='<a href="/">Open Sentinel Ops Dashboard</a>';
+    $("notice").textContent="Authentication is required to view monitoring data.";
+    return;
+  }
+
+  try {
+    const response=await fetch("/api/status",{
+      headers:{Authorization:"Bearer "+token}
+    });
+    if(response.status===401 || response.status===403) {
+      throw new Error("Session expired. Please log in again.");
+    }
+    if(!response.ok) throw new Error("Monitoring service returned HTTP "+response.status);
+
+    const data=await response.json();
+    const sites=data.sites||[];
+    const up=sites.filter(s=>String(s.status||"").toUpperCase()==="UP").length;
+    const down=sites.filter(s=>String(s.status||"").toUpperCase()==="DOWN").length;
+    const unknown=sites.length-up-down;
+
+    $("total").textContent=data.total_sites??sites.length;
+    $("up").textContent=up;
+    $("down").textContent=down;
+    $("interval").textContent="Check interval: "+(data.monitoring_interval_seconds||10)+" seconds";
+
+    if(down>0) {
+      $("headline").textContent="SERVICE ISSUES DETECTED";
+      $("headline").style.color="var(--red)";
+      $("subtitle").textContent=down+" website(s) currently report DOWN status.";
+    } else if(unknown>0) {
+      $("headline").textContent="MONITORING IN PROGRESS";
+      $("headline").style.color="var(--blue)";
+      $("subtitle").textContent=unknown+" website(s) have no recorded status yet.";
+    } else {
+      $("headline").textContent="ALL WEBSITES OPERATIONAL";
+      $("headline").style.color="var(--green)";
+      $("subtitle").textContent="All monitored websites are reporting UP status.";
+    }
+
+    $("services").innerHTML=sites.length?sites.map(site=>{
+      const isUp=String(site.status||"").toUpperCase()==="UP";
+      const isDown=String(site.status||"").toUpperCase()==="DOWN";
+      const label=isUp?"UP":isDown?"DOWN":"NO DATA";
+      const cls=isDown?"down":"";
+      return '<article class="service"><div><strong>'+escapeHTML(site.name)+'</strong>'+
+        '<div class="muted" style="font-size:12px;margin-top:6px">'+escapeHTML(site.url)+'</div>'+
+        '<div class="muted" style="font-size:12px;margin-top:5px">'+escapeHTML(site.message||"No incident message available")+'</div>'+
+        '</div><span class="status '+cls+'"><i class="dot '+cls+'"></i>'+label+'</span></article>';
+    }).join(""):'<div class="muted">No active websites registered.</div>';
+
+    const now=new Date().toLocaleString();
+    $("updated").textContent="Last checked: "+now;
+    $("lastRefresh").textContent=now;
+    $("notice").textContent="";
+  } catch(error) {
+    $("headline").textContent="STATUS UNAVAILABLE";
+    $("headline").style.color="var(--red)";
+    $("subtitle").textContent="Unable to retrieve monitoring information.";
+    $("notice").textContent=error.message;
+  }
+}
+
+loadStatus();
+setInterval(loadStatus,10000);
+</script>
+</body>
+</html>
